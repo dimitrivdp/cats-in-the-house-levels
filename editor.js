@@ -617,15 +617,23 @@ document.getElementById("reloadBtn").addEventListener("click", async () => {
   current = null;
   document.getElementById("saveStatus").textContent = "";
   await boot();
-  // The data repo is private, so reading needs the key too.
-  if (!Object.keys(publishedText).length && !ghToken()) {
+  // The data repo is private, so reading needs a working key. A stored key
+  // that GitHub rejects (e.g. one scoped to the old repository) is forgotten
+  // so a new one can be entered.
+  if (!Object.keys(publishedText).length) {
+    const hadKey = !!ghToken();
+    if (hadKey) localStorage.removeItem("cats-gh-token");
     const token = prompt(
-      `The levels live in the private repository ${REPO}.\n` +
-      `Paste a GitHub fine-grained token for it (permission "Contents: ` +
-      `read and write"). It is stored only in this browser.`);
+      (hadKey
+        ? `Your stored GitHub key cannot read ${REPO} — it is probably the ` +
+          `old key, so it has been forgotten.\n`
+        : `The levels live in the private repository ${REPO}.\n`) +
+      `Paste a GitHub fine-grained token for ${REPO} (permission ` +
+      `"Contents: read and write"). It is stored only in this browser.`);
     if (token && token.trim()) {
       localStorage.setItem("cats-gh-token", token.trim());
       catalog = { version: 1, levels: [] };
+      publishedText = {};
       await boot();
     }
   }
