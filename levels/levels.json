@@ -2,14 +2,6 @@
   "version": 1,
   "levels": [
     {
-      "file": "level1.txt",
-      "name": "The Living Room",
-      "spawn": [
-        375,
-        25
-      ]
-    },
-    {
       "file": "level2.txt",
       "name": "The Kitchen",
       "spawn": [
@@ -23,6 +15,14 @@
       "spawn": [
         300,
         400
+      ]
+    },
+    {
+      "file": "level1.txt",
+      "name": "The Living Room",
+      "spawn": [
+        375,
+        25
       ]
     },
     {
