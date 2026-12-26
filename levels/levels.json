@@ -5,8 +5,8 @@
       "file": "level2.txt",
       "name": "The Kitchen",
       "spawn": [
-        150,
-        700
+        125,
+        125
       ]
     },
     {
