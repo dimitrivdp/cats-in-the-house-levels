@@ -29,8 +29,8 @@
       "file": "level4.txt",
       "name": "The Attic",
       "spawn": [
-        120,
-        700
+        125,
+        475
       ]
     }
   ]
