@@ -46,9 +46,17 @@ function saveDrafts() {
 const REPO = "dimitrivdp/cats-in-the-house-levels";
 const BRANCH = "master";
 
-// The repo itself is fresher than the Pages copy (Pages redeploys lag a
-// few minutes behind commits), so read from it first.
+// Freshest first: the GitHub API serves current content immediately, while
+// raw.githubusercontent and the Pages copy can lag minutes behind a save.
 async function fetchLevelSource(path) {
+  try {
+    const headers = { Accept: "application/vnd.github.raw+json" };
+    if (ghToken()) headers.Authorization = `Bearer ${ghToken()}`;
+    const res = await fetch(
+      `https://api.github.com/repos/${REPO}/contents/levels/${path}?ref=${BRANCH}`,
+      { headers, cache: "no-store" });
+    if (res.ok) return await res.text();
+  } catch { /* fall through */ }
   try {
     const res = await fetch(
       `https://raw.githubusercontent.com/${REPO}/${BRANCH}/levels/${path}`,
@@ -106,7 +114,23 @@ async function boot() {
     }
   }
   renderLevelList();
-  if (catalog.levels.length) selectLevel(catalog.levels[0].file);
+  showEmptyState();
+}
+
+// Start blank: no level is opened (or touched) until one is picked.
+function showEmptyState() {
+  current = null;
+  grid = [];
+  canvas.width = 0;
+  canvas.height = 0;
+  document.getElementById("levelName").value = "";
+  document.getElementById("gridW").value = "";
+  document.getElementById("counts").textContent = "";
+  const el = document.getElementById("validation");
+  el.className = "";
+  el.textContent = catalog.levels.length
+    ? "Pick a level on the left, or make a new one."
+    : "No levels loaded — make a new one, or ⟳ Get latest from GitHub.";
 }
 
 function renderLevelList() {
@@ -180,6 +204,7 @@ function gridText() {
 }
 
 function stashDraftIfChanged() {
+  if (!current || !grid.length) return;
   const text = gridText();
   const lvl = catalog.levels.find((l) => l.file === current);
   const pub = publishedText[current];
@@ -223,6 +248,16 @@ function draw() {
         ctx.lineWidth = 1;
       } else if (ch === "x" && vaseImg.complete) {
         ctx.drawImage(vaseImg, x + 1, y + 1, TILE - 2, TILE - 2);
+      } else if (ch === "D") {
+        // door: two tiles tall, drawn up into the cell above
+        ctx.fillStyle = "#3d2614";
+        ctx.fillRect(x + 2, y - TILE + 2, TILE - 4, 2 * TILE - 4);
+        ctx.fillStyle = "#7b4e28";
+        ctx.fillRect(x + 5, y - TILE + 5, TILE - 10, 2 * TILE - 9);
+        ctx.fillStyle = "#ffd65a";
+        ctx.beginPath();
+        ctx.arc(x + TILE - 8, y + TILE * 0.35, 2.5, 0, 7);
+        ctx.fill();
       }
     }
   }
@@ -246,6 +281,7 @@ function draw() {
 }
 
 function cellAt(ev) {
+  if (!grid.length) return null;
   const rect = canvas.getBoundingClientRect();
   const c = Math.floor((ev.clientX - rect.left) / TILE);
   const r = Math.floor((ev.clientY - rect.top) / TILE);
@@ -280,90 +316,143 @@ window.addEventListener("mouseup", () => {
 // Same model as the game and the Python checker: the cat jumps up to 4 tiles
 // high and ~4 across (5 when landing lower), and is 2 tiles wide.
 
-function validate() {
-  const el = document.getElementById("validation");
-  const counts = document.getElementById("counts");
-  const cols = grid[0].length;
-  const vases = grid.flat().filter((ch) => ch === "x").length;
-  counts.textContent = `${cols} × ${ROWS} tiles · ${vases} vases`;
+const cellKey = (c, r) => c * 100 + r;
 
-  const problems = [];
-  if (cols < MIN_COLS) problems.push(`room must be at least ${MIN_COLS} tiles wide`);
-  if (vases === 0) problems.push("place at least one vase");
-
-  const solid = grid.map((row) => row.map((ch) => ch === "#" || ch === "T"));
+// BFS over standable cells with the cat's jump envelope. maxUp 4 is what is
+// possible; maxUp 3 is what is comfortable (used for the stuck analysis).
+function reachFrom(solid, cols, start, maxUp) {
   const standable = (c, r) =>
     r >= 0 && r < ROWS - 1 && c >= 0 && c < cols && !solid[r][c] && solid[r + 1][c];
   const floorBelow = (c, r) => {
     for (let rr = r; rr < ROWS; rr++) if (solid[rr][c]) return rr;
     return -1;
   };
-
-  const sc = Math.floor(spawn[0] / BLOCK), sr = Math.floor(spawn[1] / BLOCK);
-  if (solid[sr]?.[sc]) problems.push("spawn is inside a solid tile");
-  const drop = floorBelow(sc, sr);
-  if (drop < 0) problems.push("spawn has no floor below it");
-
-  if (!problems.length) {
-    const reach = new Set();
-    const key = (c, r) => c * 100 + r;
-    const start = [sc, drop - 1];
-    if (standable(...start)) {
-      reach.add(key(...start));
-      const frontier = [start];
-      while (frontier.length) {
-        const [c, r] = frontier.pop();
-        const cand = [];
-        for (const dc of [-1, 1]) {                       // walk / step off and fall
-          const nc = c + dc;
-          if (nc >= 0 && nc < cols && !solid[r][nc]) {
-            const nr = floorBelow(nc, r);
-            if (nr >= 0) cand.push([nc, nr - 1]);
-          }
-        }
-        for (let dr = 0; dr <= 4; dr++)                   // jump
-          for (let dc = -4; dc <= 4; dc++) {
-            if (dr === 0 && Math.abs(dc) < 2) continue;
-            cand.push([c + dc, r - dr]);
-          }
-        for (let dc = -5; dc <= 5; dc++) {                // long hop landing lower
-          const nc = c + dc;
-          if (nc >= 0 && nc < cols && !solid[r][nc]) {
-            const nr = floorBelow(nc, r);
-            if (nr >= 0 && nr - 1 > r) cand.push([nc, nr - 1]);
-          }
-        }
-        for (const [nc, nr] of cand) {
-          if (standable(nc, nr) && !reach.has(key(nc, nr))) {
-            reach.add(key(nc, nr));
-            frontier.push([nc, nr]);
-          }
-        }
+  const reach = new Set();
+  if (!standable(...start)) return reach;
+  reach.add(cellKey(...start));
+  const frontier = [start];
+  while (frontier.length) {
+    const [c, r] = frontier.pop();
+    const cand = [];
+    for (const dc of [-1, 1]) {                       // walk / step off and fall
+      const nc = c + dc;
+      if (nc >= 0 && nc < cols && !solid[r][nc]) {
+        const nr = floorBelow(nc, r);
+        if (nr >= 0) cand.push([nc, nr - 1]);
       }
     }
-    let unreachable = 0;
-    for (let r = 0; r < ROWS; r++)
-      for (let c = 0; c < cols; c++) {
-        if (grid[r][c] !== "x") continue;
-        let ok = false;
-        for (let rc = 0; rc < cols && !ok; rc++)
-          for (let rr = 0; rr < ROWS && !ok; rr++) {
-            if (!reach.has(key(rc, rr))) continue;
-            if (Math.abs(rc - c) <= 2 && rr - r >= -1 && rr - r <= 5) ok = true;
-          }
-        if (!ok) unreachable++;
+    for (let dr = 0; dr <= maxUp; dr++)               // jump
+      for (let dc = -4; dc <= 4; dc++) {
+        if (dr === 0 && Math.abs(dc) < 2) continue;
+        cand.push([c + dc, r - dr]);
       }
+    for (let dc = -5; dc <= 5; dc++) {                // long hop landing lower
+      const nc = c + dc;
+      if (nc >= 0 && nc < cols && !solid[r][nc]) {
+        const nr = floorBelow(nc, r);
+        if (nr >= 0 && nr - 1 > r) cand.push([nc, nr - 1]);
+      }
+    }
+    for (const [nc, nr] of cand) {
+      if (standable(nc, nr) && !reach.has(cellKey(nc, nr))) {
+        reach.add(cellKey(nc, nr));
+        frontier.push([nc, nr]);
+      }
+    }
+  }
+  return reach;
+}
+
+function vaseCovered(vx, vy, reach) {
+  for (const k of reach) {
+    const c = Math.floor(k / 100), r = k % 100;
+    if (Math.abs(c - vx) <= 2 && r - vy >= -1 && r - vy <= 5) return true;
+  }
+  return false;
+}
+
+function doorCovered(dx, dy, reach) {
+  for (const k of reach) {
+    const c = Math.floor(k / 100), r = k % 100;
+    if (Math.abs(c - dx) <= 1 && Math.abs(r - dy) <= 1) return true;
+  }
+  return false;
+}
+
+let stuckTimer = null;
+let validateGen = 0;
+
+function validate() {
+  const el = document.getElementById("validation");
+  const counts = document.getElementById("counts");
+  validateGen++;
+  clearTimeout(stuckTimer);
+  if (!grid.length) { counts.textContent = ""; return false; }
+
+  const cols = grid[0].length;
+  const vases = [], doors = [];
+  grid.forEach((row, r) => row.forEach((ch, c) => {
+    if (ch === "x") vases.push([c, r]);
+    if (ch === "D") doors.push([c, r]);
+  }));
+  counts.textContent = `${cols} × ${ROWS} tiles · ${vases.length} vases`
+    + (doors.length ? ` · ${doors.length} door${doors.length > 1 ? "s" : ""}` : "");
+
+  const problems = [];
+  if (cols < MIN_COLS) problems.push(`room must be at least ${MIN_COLS} tiles wide`);
+  if (!vases.length) problems.push("place at least one vase");
+
+  const solid = grid.map((row) => row.map((ch) => ch === "#" || ch === "T"));
+  const sc = Math.floor(spawn[0] / BLOCK), sr = Math.floor(spawn[1] / BLOCK);
+  if (solid[sr]?.[sc]) problems.push("spawn is inside a solid tile");
+  let drop = -1;
+  for (let rr = sr; rr < ROWS; rr++) if (solid[rr][sc]) { drop = rr; break; }
+  if (drop < 0) problems.push("spawn has no floor below it");
+
+  let reach = new Set();
+  if (!problems.length) {
+    reach = reachFrom(solid, cols, [sc, drop - 1], 4);
+    const unreachable = vases.filter(([vx, vy]) => !vaseCovered(vx, vy, reach)).length;
     if (unreachable) problems.push(`${unreachable} vase${unreachable > 1 ? "s" : ""} the cat cannot reach`);
+    for (const [dx, dy] of doors) {
+      if (dy + 1 >= ROWS || !solid[dy + 1][dx]) {
+        problems.push(`the door at column ${dx} has nothing under it`);
+      } else if (!doorCovered(dx, dy, reach)) {
+        problems.push(`the cat cannot reach the door at column ${dx}`);
+      }
+    }
   }
 
   if (problems.length) {
     el.className = "bad";
     el.textContent = "⚠ " + problems.join(" · ");
-  } else {
-    el.className = "ok";
-    el.textContent = "✓ Level is playable — every vase can be reached";
+    return false;
   }
-  return problems.length === 0;
+  el.className = "ok";
+  el.textContent = "✓ Level is playable — every vase can be reached";
+  // The stuck scan is heavier, so it runs shortly after the last edit.
+  const gen = validateGen;
+  stuckTimer = setTimeout(() => stuckScan(gen, solid, cols, reach, vases, doors), 250);
+  return true;
+}
+
+// A reachable spot from which some vase or door is no longer comfortably
+// reachable (3-tile jumps) is a place players can get stuck.
+function stuckScan(gen, solid, cols, reach, vases, doors) {
+  if (gen !== validateGen) return;
+  const stuckCols = new Set();
+  for (const k of reach) {
+    const c = Math.floor(k / 100), r = k % 100;
+    const r2 = reachFrom(solid, cols, [c, r], 3);
+    const fine = vases.every(([vx, vy]) => vaseCovered(vx, vy, r2))
+      && doors.every(([dx, dy]) => doorCovered(dx, dy, r2));
+    if (!fine) stuckCols.add(c);
+  }
+  if (gen !== validateGen || !stuckCols.size) return;
+  const el = document.getElementById("validation");
+  const cs = [...stuckCols].sort((a, b) => a - b);
+  el.className = "warn";
+  el.textContent = `⚠ Playable, but the cat can get stuck (hard or no way back) around column${cs.length > 1 ? "s" : ""} ${cs.slice(0, 4).join(", ")}`;
 }
 
 // ---------------------------------------------------------------- toolbar
@@ -383,6 +472,7 @@ document.getElementById("levelName").addEventListener("input", (ev) => {
 });
 
 document.getElementById("gridW").addEventListener("change", (ev) => {
+  if (!current || !grid.length) return;
   let cols = Math.max(MIN_COLS, Math.min(200, parseInt(ev.target.value, 10) || MIN_COLS));
   ev.target.value = cols;
   const old = grid[0].length;
@@ -437,6 +527,7 @@ function download(filename, text) {
 }
 
 document.getElementById("exportTxt").addEventListener("click", () => {
+  if (!current) return;
   stashDraftIfChanged();
   download(current, gridText());
 });
@@ -460,6 +551,7 @@ document.getElementById("exportManifest").addEventListener("click", () => {
 // ---------------------------------------------------------------- GitHub save/reload
 
 document.getElementById("saveGitHub").addEventListener("click", async () => {
+  if (!current) return;
   stashDraftIfChanged();
   const status = document.getElementById("saveStatus");
   if (!validate() &&
@@ -480,6 +572,20 @@ document.getElementById("saveGitHub").addEventListener("click", async () => {
   status.className = "";
   status.textContent = "Saving…";
   try {
+    // Don't silently overwrite a version saved from another browser after
+    // this one loaded the room.
+    const live = await fetchLevelSource(current).catch(() => undefined);
+    const norm = (t) => (t ?? "").replace(/\r/g, "").trimEnd();
+    if (live !== undefined && publishedText[current] !== undefined &&
+        norm(live) !== norm(publishedText[current]) &&
+        norm(live) !== norm(gridText())) {
+      if (!confirm("This room was changed on GitHub after you loaded it " +
+                   "(maybe saved from another browser). Saving overwrites those changes. Save anyway?")) {
+        status.textContent = "";
+        btn.disabled = false;
+        return;
+      }
+    }
     await ghPutFile(`levels/${current}`, gridText(),
       `Update ${current} (${levelName}) from the level editor`);
     // The manifest carries names, spawns and level order; only levels whose
@@ -518,6 +624,19 @@ document.getElementById("reloadBtn").addEventListener("click", async () => {
   current = null;
   document.getElementById("saveStatus").textContent = "";
   await boot();
+  // Reading this public repo needs no token; offer one only when loading
+  // is actually blocked (offline copy, rate limit, or a private repo).
+  if (!Object.keys(publishedText).length && !ghToken()) {
+    const token = prompt(
+      "Loading from GitHub did not work. Normally no key is needed to read " +
+      "the levels — but if GitHub is blocking anonymous requests, paste a " +
+      "GitHub token here to load through the API (stored only in this browser).");
+    if (token && token.trim()) {
+      localStorage.setItem("cats-gh-token", token.trim());
+      catalog = { version: 1, levels: [] };
+      await boot();
+    }
+  }
   if (keep && catalog.levels.some((l) => l.file === keep)) selectLevel(keep);
 });
 
@@ -527,6 +646,11 @@ document.getElementById("importBtn").addEventListener("click", () =>
 document.getElementById("importFile").addEventListener("change", async (ev) => {
   const file = ev.target.files[0];
   if (!file) return;
+  if (!current) {
+    alert("Pick a level (or make a new one) first, then import into it.");
+    ev.target.value = "";
+    return;
+  }
   const text = await file.text();
   const rows = text.split(/\r?\n/).filter((r) => r.length);
   if (rows.length !== ROWS || new Set(rows.map((r) => r.length)).size !== 1) {

@@ -32,6 +32,7 @@
         <button data-tool="T" class="tool selected" title="Table — the cat can stand on it">🟩 Table</button>
         <button data-tool="#" class="tool" title="Wall — solid block">🟦 Wall</button>
         <button data-tool="x" class="tool" title="Vase — collect to clear the level">🌷 Vase</button>
+        <button data-tool="D" class="tool" title="Door — opens when every vase is smashed; walking in ends the level">🚪 Door</button>
         <button data-tool="S" class="tool" title="Spawn — where the cat starts">🐱 Spawn</button>
         <button data-tool="." class="tool" title="Eraser">⬜ Erase</button>
       </div>
@@ -61,7 +62,8 @@
     <details id="help">
       <summary>How levels work</summary>
       <ul>
-        <li><b>Tiles:</b> <code>#</code> wall, <code>T</code> table, <code>x</code> vase, <code>.</code> empty. A room is a plain text file.</li>
+        <li><b>Tiles:</b> <code>#</code> wall, <code>T</code> table, <code>x</code> vase, <code>D</code> door, <code>.</code> empty. A room is a plain text file.</li>
+        <li><b>Doors:</b> a door opens once every vase is smashed; walking into it finishes the room. A room without a door simply ends on the last vase.</li>
         <li><b>Physics:</b> the cat jumps up to <b>4 tiles high</b> and about <b>4 tiles across</b> (5 when landing lower). The cat is 2 tiles wide.</li>
         <li><b>Rules:</b> rooms are 18 tiles tall, at least 22 wide, with closed borders. Every vase must be reachable — the checker below verifies this with the real jump physics.</li>
         <li><b>Goal:</b> smash every vase to finish the room and move to the next one.</li>

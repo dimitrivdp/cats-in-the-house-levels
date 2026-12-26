@@ -121,6 +121,7 @@ canvas { display: block; image-rendering: pixelated; cursor: crosshair; }
 }
 #validation.ok, #saveStatus.ok { color: #8fe08a; }
 #validation.bad, #saveStatus.bad { color: #ff9c9c; }
+#validation.warn { color: #ffcf7a; }
 
 #reloadBtn { width: 100%; margin-top: 8px; font-size: 13px; }
 
