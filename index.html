@@ -17,11 +17,12 @@
     <h2>Levels</h2>
     <ul id="levelList"></ul>
     <button id="newLevelBtn">＋ New level</button>
+    <button id="reloadBtn" title="Fetch the latest saved levels from the GitHub repo (browser drafts are kept)">⟳ Get latest from GitHub</button>
     <div class="hint">
       Changes are saved as drafts in this browser. When a room is ready,
-      use <b>Export .txt</b> and give the file to Claude (or commit it to the
-      <code>levels/</code> folder of this site's repo) — the next build of the
-      app will include it.
+      <b>💾 Save to GitHub</b> commits it to this site's repo (it asks for a
+      GitHub token the first time). The game gets new levels at its next
+      build — ask Claude to rebuild the app.
     </div>
   </aside>
 
@@ -40,6 +41,7 @@
         <label>H <input id="gridH" type="number" value="18" disabled size="3" title="Rooms are always 18 tiles tall (one screen)"></label>
       </div>
       <div class="toolgroup">
+        <button id="saveGitHub" title="Commit this room and the level list to the site's GitHub repo">💾 Save to GitHub</button>
         <button id="exportTxt">⬇ Export .txt</button>
         <button id="exportManifest" title="levels.json listing all levels in order">⬇ Export levels.json</button>
         <button id="importBtn">⬆ Import .txt</button>
@@ -53,6 +55,7 @@
     <div id="statusBar">
       <span id="counts"></span>
       <span id="validation"></span>
+      <span id="saveStatus"></span>
     </div>
 
     <details id="help">

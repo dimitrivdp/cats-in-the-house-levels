@@ -41,13 +41,58 @@ function saveDrafts() {
   localStorage.setItem("cats-level-drafts", JSON.stringify(drafts));
 }
 
+// ---------------------------------------------------------------- GitHub
+
+const REPO = "dimitrivdp/cats-in-the-house-levels";
+const BRANCH = "master";
+
+// The repo itself is fresher than the Pages copy (Pages redeploys lag a
+// few minutes behind commits), so read from it first.
+async function fetchLevelSource(path) {
+  try {
+    const res = await fetch(
+      `https://raw.githubusercontent.com/${REPO}/${BRANCH}/levels/${path}`,
+      { cache: "no-store" });
+    if (res.ok) return await res.text();
+  } catch { /* offline or blocked: try the site copy */ }
+  const res = await fetch("levels/" + path);
+  if (!res.ok) throw new Error("cannot load " + path);
+  return await res.text();
+}
+
+function ghToken() { return localStorage.getItem("cats-gh-token"); }
+
+async function ghPutFile(path, text, message) {
+  const bytes = new TextEncoder().encode(text);
+  const content = btoa(String.fromCharCode(...bytes));
+  const base = `https://api.github.com/repos/${REPO}/contents/${path}`;
+  const headers = {
+    Authorization: `Bearer ${ghToken()}`,
+    Accept: "application/vnd.github+json",
+  };
+  let sha;
+  const probe = await fetch(`${base}?ref=${BRANCH}`, { headers, cache: "no-store" });
+  if (probe.status === 200) sha = (await probe.json()).sha;
+  const res = await fetch(base, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({ message, branch: BRANCH, content, ...(sha ? { sha } : {}) }),
+  });
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => ({}))).message || "";
+    const err = new Error(`GitHub said ${res.status} ${detail}`.trim());
+    err.status = res.status;
+    throw err;
+  }
+}
+
 // ---------------------------------------------------------------- bootstrap
 
 async function boot() {
   try {
-    catalog = await (await fetch("levels/levels.json")).json();
+    catalog = JSON.parse(await fetchLevelSource("levels.json"));
     for (const lvl of catalog.levels) {
-      publishedText[lvl.file] = await (await fetch("levels/" + lvl.file)).text();
+      publishedText[lvl.file] = await fetchLevelSource(lvl.file);
     }
   } catch (e) {
     // file:// or offline: drafts only
@@ -396,14 +441,84 @@ document.getElementById("exportTxt").addEventListener("click", () => {
   download(current, gridText());
 });
 
+function buildManifest(publishedOnly) {
+  const levels = catalog.levels
+    .filter((l) => !publishedOnly || publishedText[l.file] !== undefined || l.file === current)
+    .map((l) => ({
+      file: l.file,
+      name: drafts[l.file]?.name ?? l.name,
+      spawn: drafts[l.file]?.spawn ?? l.spawn,
+    }));
+  return JSON.stringify({ version: 1, levels }, null, 2) + "\n";
+}
+
 document.getElementById("exportManifest").addEventListener("click", () => {
   stashDraftIfChanged();
-  const levels = catalog.levels.map((l) => ({
-    file: l.file,
-    name: drafts[l.file]?.name ?? l.name,
-    spawn: drafts[l.file]?.spawn ?? l.spawn,
-  }));
-  download("levels.json", JSON.stringify({ version: 1, levels }, null, 2) + "\n");
+  download("levels.json", buildManifest(false));
+});
+
+// ---------------------------------------------------------------- GitHub save/reload
+
+document.getElementById("saveGitHub").addEventListener("click", async () => {
+  stashDraftIfChanged();
+  const status = document.getElementById("saveStatus");
+  if (!validate() &&
+      !confirm("The checker found problems with this room. Save it anyway?")) return;
+
+  if (!ghToken()) {
+    const token = prompt(
+      `To save, the editor needs a GitHub token with write access to ${REPO}.\n` +
+      `Make a fine-grained personal access token limited to that repository ` +
+      `(permission "Contents: read and write") and paste it here.\n` +
+      `It is stored only in this browser.`);
+    if (!token || !token.trim()) return;
+    localStorage.setItem("cats-gh-token", token.trim());
+  }
+
+  const btn = document.getElementById("saveGitHub");
+  btn.disabled = true;
+  status.className = "";
+  status.textContent = "Saving…";
+  try {
+    await ghPutFile(`levels/${current}`, gridText(),
+      `Update ${current} (${levelName}) from the level editor`);
+    // The manifest carries names, spawns and level order; only levels whose
+    // room file exists in the repo belong in it.
+    await ghPutFile("levels/levels.json", buildManifest(true),
+      "Update levels.json from the level editor");
+
+    publishedText[current] = gridText();
+    const lvl = catalog.levels.find((l) => l.file === current);
+    lvl.name = levelName;
+    lvl.spawn = [...spawn];
+    delete drafts[current];
+    saveDrafts();
+    renderLevelList();
+    status.className = "ok";
+    status.textContent = "✓ Saved to GitHub — ask Claude to rebuild the app to ship it";
+  } catch (e) {
+    if ([401, 403, 404].includes(e.status)) {
+      localStorage.removeItem("cats-gh-token");
+      status.className = "bad";
+      status.textContent = "✗ GitHub rejected the token (it has been forgotten here) — click Save to enter a new one";
+    } else {
+      status.className = "bad";
+      status.textContent = "✗ Save failed: " + e.message;
+    }
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("reloadBtn").addEventListener("click", async () => {
+  if (current) stashDraftIfChanged();
+  const keep = current;
+  catalog = { version: 1, levels: [] };
+  publishedText = {};
+  current = null;
+  document.getElementById("saveStatus").textContent = "";
+  await boot();
+  if (keep && catalog.levels.some((l) => l.file === keep)) selectLevel(keep);
 });
 
 document.getElementById("importBtn").addEventListener("click", () =>

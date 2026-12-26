@@ -21,6 +21,12 @@ port of the original Ruby/Gosu game by Dimitri & Milo).
 ## Publishing a room
 
 1. Open the editor, paint, and wait for "✓ Level is playable".
-2. Export the `.txt` (and `levels.json` if names/order/spawn changed).
-3. Commit the files to `levels/` in this repo (or hand them to Claude),
-   then rebuild the app.
+2. Click **💾 Save to GitHub** — it commits the room and `levels.json` to this
+   repo. The first time it asks for a GitHub token: create a fine-grained
+   personal access token limited to this repository with "Contents: read and
+   write", and paste it in (it is stored only in that browser).
+3. Ask Claude to rebuild the app — levels ship inside the app bundle.
+
+**⟳ Get latest from GitHub** in the sidebar pulls freshly saved levels onto
+another device (the site's own copies update only when Pages redeploys).
+Export/Import `.txt` still works as a manual fallback.

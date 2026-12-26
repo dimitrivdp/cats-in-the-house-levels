@@ -119,8 +119,10 @@ canvas { display: block; image-rendering: pixelated; cursor: crosshair; }
   font-size: 14px;
   min-height: 22px;
 }
-#validation.ok { color: #8fe08a; }
-#validation.bad { color: #ff9c9c; }
+#validation.ok, #saveStatus.ok { color: #8fe08a; }
+#validation.bad, #saveStatus.bad { color: #ff9c9c; }
+
+#reloadBtn { width: 100%; margin-top: 8px; font-size: 13px; }
 
 #help { margin-top: 14px; font-size: 13px; opacity: 0.85; }
 #help summary { cursor: pointer; }
