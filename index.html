@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cats in the House — Level Editor</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🐱 Cats in the House — Level Editor</h1>
+  <p class="tagline">Paint a room, place the vases, let the cat loose.</p>
+</header>
+
+<main>
+  <aside id="levelPanel">
+    <h2>Levels</h2>
+    <ul id="levelList"></ul>
+    <button id="newLevelBtn">＋ New level</button>
+    <div class="hint">
+      Changes are saved as drafts in this browser. When a room is ready,
+      use <b>Export .txt</b> and give the file to Claude (or commit it to the
+      <code>levels/</code> folder of this site's repo) — the next build of the
+      app will include it.
+    </div>
+  </aside>
+
+  <section id="editorPanel">
+    <div id="toolbar">
+      <div class="toolgroup" id="tools">
+        <button data-tool="T" class="tool selected" title="Table — the cat can stand on it">🟩 Table</button>
+        <button data-tool="#" class="tool" title="Wall — solid block">🟦 Wall</button>
+        <button data-tool="x" class="tool" title="Vase — collect to clear the level">🌷 Vase</button>
+        <button data-tool="S" class="tool" title="Spawn — where the cat starts">🐱 Spawn</button>
+        <button data-tool="." class="tool" title="Eraser">⬜ Erase</button>
+      </div>
+      <div class="toolgroup">
+        <label>Name <input id="levelName" type="text" size="16"></label>
+        <label>W <input id="gridW" type="number" min="22" max="200" size="4"></label>
+        <label>H <input id="gridH" type="number" value="18" disabled size="3" title="Rooms are always 18 tiles tall (one screen)"></label>
+      </div>
+      <div class="toolgroup">
+        <button id="exportTxt">⬇ Export .txt</button>
+        <button id="exportManifest" title="levels.json listing all levels in order">⬇ Export levels.json</button>
+        <button id="importBtn">⬆ Import .txt</button>
+        <input id="importFile" type="file" accept=".txt" hidden>
+        <button id="resetBtn" title="Discard this browser draft and reload the published level">↩ Reset draft</button>
+      </div>
+    </div>
+
+    <div id="canvasWrap"><canvas id="grid"></canvas></div>
+
+    <div id="statusBar">
+      <span id="counts"></span>
+      <span id="validation"></span>
+    </div>
+
+    <details id="help">
+      <summary>How levels work</summary>
+      <ul>
+        <li><b>Tiles:</b> <code>#</code> wall, <code>T</code> table, <code>x</code> vase, <code>.</code> empty. A room is a plain text file.</li>
+        <li><b>Physics:</b> the cat jumps up to <b>4 tiles high</b> and about <b>4 tiles across</b> (5 when landing lower). The cat is 2 tiles wide.</li>
+        <li><b>Rules:</b> rooms are 18 tiles tall, at least 22 wide, with closed borders. Every vase must be reachable — the checker below verifies this with the real jump physics.</li>
+        <li><b>Goal:</b> smash every vase to finish the room and move to the next one.</li>
+      </ul>
+    </details>
+  </section>
+</main>
+
+<footer>Made by Dimitri &amp; Aenea — levels are plain text, the way games should be.</footer>
+<script src="editor.js"></script>
+</body>
+</html>

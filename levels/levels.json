@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "levels": [
+    {
+      "file": "level1.txt",
+      "name": "The Living Room",
+      "spawn": [
+        400,
+        100
+      ]
+    },
+    {
+      "file": "level2.txt",
+      "name": "The Kitchen",
+      "spawn": [
+        150,
+        700
+      ]
+    },
+    {
+      "file": "level3.txt",
+      "name": "The Bedroom",
+      "spawn": [
+        300,
+        400
+      ]
+    },
+    {
+      "file": "level4.txt",
+      "name": "The Attic",
+      "spawn": [
+        120,
+        700
+      ]
+    }
+  ]
+}
