@@ -43,28 +43,19 @@ function saveDrafts() {
 
 // ---------------------------------------------------------------- GitHub
 
-const REPO = "dimitrivdp/cats-in-the-house-levels";
+// The levels live in their own PRIVATE repository: reading and saving both
+// go through the GitHub API with a key, so what you see is always the live,
+// current state — no stale public copies.
+const REPO = "dimitrivdp/cats-levels-data";
 const BRANCH = "master";
 
-// Freshest first: the GitHub API serves current content immediately, while
-// raw.githubusercontent and the Pages copy can lag minutes behind a save.
 async function fetchLevelSource(path) {
-  try {
-    const headers = { Accept: "application/vnd.github.raw+json" };
-    if (ghToken()) headers.Authorization = `Bearer ${ghToken()}`;
-    const res = await fetch(
-      `https://api.github.com/repos/${REPO}/contents/levels/${path}?ref=${BRANCH}`,
-      { headers, cache: "no-store" });
-    if (res.ok) return await res.text();
-  } catch { /* fall through */ }
-  try {
-    const res = await fetch(
-      `https://raw.githubusercontent.com/${REPO}/${BRANCH}/levels/${path}`,
-      { cache: "no-store" });
-    if (res.ok) return await res.text();
-  } catch { /* offline or blocked: try the site copy */ }
-  const res = await fetch("levels/" + path);
-  if (!res.ok) throw new Error("cannot load " + path);
+  const headers = { Accept: "application/vnd.github.raw+json" };
+  if (ghToken()) headers.Authorization = `Bearer ${ghToken()}`;
+  const res = await fetch(
+    `https://api.github.com/repos/${REPO}/contents/levels/${path}?ref=${BRANCH}`,
+    { headers, cache: "no-store" });
+  if (!res.ok) throw new Error("cannot load " + path + " (" + res.status + ")");
   return await res.text();
 }
 
@@ -130,7 +121,9 @@ function showEmptyState() {
   el.className = "";
   el.textContent = catalog.levels.length
     ? "Pick a level on the left, or make a new one."
-    : "No levels loaded — make a new one, or ⟳ Get latest from GitHub.";
+    : (ghToken()
+        ? "No levels loaded — check your key and click ⟳ Get latest from GitHub."
+        : "The levels are in a private GitHub repo — click ⟳ Get latest from GitHub and paste your key once.");
 }
 
 function renderLevelList() {
@@ -559,9 +552,9 @@ document.getElementById("saveGitHub").addEventListener("click", async () => {
 
   if (!ghToken()) {
     const token = prompt(
-      `To save, the editor needs a GitHub token with write access to ${REPO}.\n` +
-      `Make a fine-grained personal access token limited to that repository ` +
-      `(permission "Contents: read and write") and paste it here.\n` +
+      `To save, the editor needs a GitHub token for the private repository ` +
+      `${REPO}.\nMake a fine-grained personal access token limited to that ` +
+      `repository (permission "Contents: read and write") and paste it here.\n` +
       `It is stored only in this browser.`);
     if (!token || !token.trim()) return;
     localStorage.setItem("cats-gh-token", token.trim());
@@ -624,13 +617,12 @@ document.getElementById("reloadBtn").addEventListener("click", async () => {
   current = null;
   document.getElementById("saveStatus").textContent = "";
   await boot();
-  // Reading this public repo needs no token; offer one only when loading
-  // is actually blocked (offline copy, rate limit, or a private repo).
+  // The data repo is private, so reading needs the key too.
   if (!Object.keys(publishedText).length && !ghToken()) {
     const token = prompt(
-      "Loading from GitHub did not work. Normally no key is needed to read " +
-      "the levels — but if GitHub is blocking anonymous requests, paste a " +
-      "GitHub token here to load through the API (stored only in this browser).");
+      `The levels live in the private repository ${REPO}.\n` +
+      `Paste a GitHub fine-grained token for it (permission "Contents: ` +
+      `read and write"). It is stored only in this browser.`);
     if (token && token.trim()) {
       localStorage.setItem("cats-gh-token", token.trim());
       catalog = { version: 1, levels: [] };

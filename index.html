@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cats in the House — Level Editor</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header>
@@ -19,10 +19,10 @@
     <button id="newLevelBtn">＋ New level</button>
     <button id="reloadBtn" title="Fetch the latest saved levels from the GitHub repo (browser drafts are kept)">⟳ Get latest from GitHub</button>
     <div class="hint">
-      Changes are saved as drafts in this browser. When a room is ready,
-      <b>💾 Save to GitHub</b> commits it to this site's repo (it asks for a
-      GitHub token the first time). The game gets new levels at its next
-      build — ask Claude to rebuild the app.
+      The levels live in a <b>private</b> GitHub repo, so loading and saving
+      both use your GitHub key (asked once per browser). Changes are kept as
+      drafts in this browser until you <b>💾 Save to GitHub</b>. The game gets
+      new levels at its next build — ask Claude to rebuild the app.
     </div>
   </aside>
 
@@ -73,6 +73,6 @@
 </main>
 
 <footer>Made by Dimitri &amp; Milo — levels are plain text, the way games should be.</footer>
-<script src="editor.js"></script>
+<script src="editor.js?v=4"></script>
 </body>
 </html>
