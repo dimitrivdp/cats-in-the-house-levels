@@ -53,6 +53,7 @@ main {
 #levelList li.selected { background: var(--teal-light); }
 #levelList .lvlname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #levelList .draft { color: var(--yellow); font-size: 11px; }
+#levelList .vcount { opacity: 0.65; font-size: 11px; white-space: nowrap; }
 #levelList .mini {
   background: none;
   border: none;

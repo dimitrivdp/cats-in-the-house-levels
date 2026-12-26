@@ -138,6 +138,15 @@ function renderLevelList() {
     name.textContent = `${i + 1}. ${drafts[lvl.file]?.name ?? lvl.name}`;
     li.appendChild(name);
 
+    const text = drafts[lvl.file]?.text ?? publishedText[lvl.file];
+    if (text) {
+      const count = document.createElement("span");
+      count.className = "vcount";
+      count.title = "vases in this room";
+      count.textContent = `${(text.match(/x/g) || []).length}🌷`;
+      li.appendChild(count);
+    }
+
     if (drafts[lvl.file]) {
       const d = document.createElement("span");
       d.className = "draft";
