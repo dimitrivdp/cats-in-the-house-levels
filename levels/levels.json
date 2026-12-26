@@ -5,8 +5,8 @@
       "file": "level1.txt",
       "name": "The Living Room",
       "spawn": [
-        400,
-        100
+        375,
+        25
       ]
     },
     {
