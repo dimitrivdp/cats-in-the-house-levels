@@ -1,7 +1,7 @@
 # Cats in the House — Levels
 
 Level editor and level files for the iOS game **Cats in the House** (a SpriteKit
-port of the original Ruby/Gosu game by Dimitri & Aenea).
+port of the original Ruby/Gosu game by Dimitri & Milo).
 
 **Editor:** https://dimitrivdp.github.io/cats-in-the-house-levels/
 
